@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_card.html" import video_card %}
+{% block content %}
+<div class="row space">
+  <h1>{{ 'Results for "' ~ q ~ '"' if q else 'Latest videos' }}</h1>
+  <form method="get" class="row">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search titles" aria-label="Search titles">
+    <button class="btn">Search</button>
+  </form>
+</div>
+{% if videos %}
+  <div class="grid">{% for v in videos %}{{ video_card(v) }}{% endfor %}</div>
+  {% if pages > 1 %}
+  <div class="pager">
+    {% if page > 1 %}<a class="btn ghost" href="{{ url_for('main.index', q=q or None, page=page-1) }}">&larr; Newer</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn ghost" href="{{ url_for('main.index', q=q or None, page=page+1) }}">Older &rarr;</a>{% endif %}
+  </div>
+  {% endif %}
+{% else %}
+  <div class="empty">
+    <p>{{ 'No videos match your search.' if q else 'No public videos yet.' }}</p>
+    {% if not g.user %}<a class="btn" href="{{ url_for('main.register') }}">Create an account to upload</a>
+    {% else %}<a class="btn" href="{{ url_for('main.dashboard') }}">Upload the first one</a>{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

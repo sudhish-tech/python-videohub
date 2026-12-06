@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Log in · VideoHub{% endblock %}
+{% block content %}
+<form method="post" class="panel narrow">
+  <h1>Log in</h1>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Username <input name="username" required autocomplete="username" autofocus></label>
+  <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+  <button class="btn">Log in</button>
+  <p class="muted">New here? <a href="{{ url_for('main.register') }}">Create an account</a></p>
+</form>
+{% endblock %}

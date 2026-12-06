@@ -1,0 +1,6 @@
+Flask>=3.0
+boto3>=1.34          # only used when STORAGE=s3
+gunicorn>=22.0       # production server
+# --- tests ---
+pytest>=8.0
+moto[s3]>=5.0        # mocks AWS S3 in tests

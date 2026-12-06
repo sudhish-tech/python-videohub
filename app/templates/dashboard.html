@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · VideoHub{% endblock %}
+{% block content %}
+<h1>Your dashboard</h1>
+
+<section class="stats">
+  <div><b>{{ stats.count }}</b><span>Videos</span></div>
+  <div><b>{{ stats.views }}</b><span>Total views</span></div>
+  <div><b>{{ stats.bytes | filesize }}</b><span>Stored</span></div>
+  <div><b>{{ stats.processing }}</b><span>Processing</span></div>
+</section>
+
+<form id="upload-form" class="panel" method="post" action="{{ url_for('main.upload') }}" enctype="multipart/form-data">
+  <h2>Upload a video</h2>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="cols">
+    <label>Video file <input type="file" name="file" accept="video/*,.mkv" required>
+      <small class="muted">{{ exts }} &middot; up to {{ max_mb }} MB</small></label>
+    <label>Title <input name="title" maxlength="120" placeholder="Defaults to the file name"></label>
+    <label>Visibility
+      <select name="visibility">
+        <option value="public">Public</option>
+        <option value="private">Private</option>
+      </select></label>
+  </div>
+  <label>Description <textarea name="description" rows="2" maxlength="2000"></textarea></label>
+  <div class="row">
+    <button class="btn" id="upload-btn">Upload</button>
+    <progress id="progress" max="100" value="0" hidden></progress>
+    <span id="upload-msg" class="muted" role="status"></span>
+  </div>
+</form>
+
+<h2>Your videos</h2>
+{% if videos %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th></th><th>Title</th><th>Status</th><th>Visibility</th><th>Views</th><th>Length</th><th>Size</th><th>Uploaded</th><th></th></tr></thead>
+  <tbody>
+  {% for v in videos %}
+  <tr data-id="{{ v.id }}" data-status="{{ v.status }}">
+    <td class="t">{% if v.status == 'ready' %}<img loading="lazy" src="{{ url_for('main.media', video_id=v.id, name='thumb.jpg') }}" alt="">{% else %}<div class="ph"></div>{% endif %}</td>
+    <td><b>{{ v.title }}</b>{% if v.status == 'failed' %}<br><small class="err">{{ v.error }}</small>{% endif %}</td>
+    <td><span class="badge {{ v.status }}">{{ v.status }}</span></td>
+    <td>{{ v.visibility }}</td>
+    <td>{{ v.views }}</td>
+    <td>{{ v.duration | duration }}</td>
+    <td>{{ v.size_bytes | filesize if v.size_bytes else '-' }}</td>
+    <td>{{ v.created_at | date }}</td>
+    <td class="actions">
+      {% if v.status == 'ready' %}
+        <a class="btn small ghost" href="{{ url_for('main.watch', video_id=v.id) }}">Watch</a>
+        {% if v.visibility == 'public' %}<button type="button" class="btn small ghost copy" data-url="{{ url_for('main.watch', video_id=v.id, _external=True) }}">Copy link</button>{% endif %}
+      {% endif %}
+      <a class="btn small ghost" href="{{ url_for('main.edit', video_id=v.id) }}">Edit</a>
+      <form method="post" action="{{ url_for('main.delete', video_id=v.id) }}" class="inline"
+            onsubmit="return confirm('Delete &quot;{{ v.title | e }}&quot; permanently?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn small danger">Delete</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="empty"><p>You haven't uploaded anything yet. Use the form above.</p></div>
+{% endif %}
+
+<script>
+(function () {
+  const form = document.getElementById('upload-form'), bar = document.getElementById('progress'),
+        msg = document.getElementById('upload-msg'), btn = document.getElementById('upload-btn');
+
+  // Upload with a progress bar (falls back to a normal form post if JS is off).
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', form.action);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.upload.onprogress = ev => { if (ev.lengthComputable) { bar.hidden = false; bar.value = ev.loaded / ev.total * 100; } };
+    xhr.onload = () => {
+      let data = {}; try { data = JSON.parse(xhr.responseText); } catch (_) {}
+      if (xhr.status === 201) { msg.textContent = 'Uploaded. Processing...'; location.reload(); }
+      else { msg.textContent = data.error || 'Upload failed (' + xhr.status + ').'; btn.disabled = false; bar.hidden = true; }
+    };
+    xhr.onerror = () => { msg.textContent = 'Network error. Please try again.'; btn.disabled = false; };
+    btn.disabled = true; msg.textContent = 'Uploading...';
+    xhr.send(new FormData(form));
+  });
+
+  // Reload when a processing video finishes.
+  const pending = [...document.querySelectorAll('tr[data-status="processing"]')].map(r => r.dataset.id);
+  if (pending.length) {
+    const timer = setInterval(async () => {
+      for (const id of pending) {
+        try {
+          const r = await fetch('/api/videos/' + id + '/status', {headers: {Accept: 'application/json'}});
+          if (r.ok && (await r.json()).status !== 'processing') { clearInterval(timer); location.reload(); return; }
+        } catch (_) {}
+      }
+    }, 3000);
+  }
+
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.url); b.textContent = 'Copied!'; }
+    catch (_) { window.prompt('Copy this link:', b.dataset.url); }
+    setTimeout(() => b.textContent = 'Copy link', 1500);
+  }));
+})();
+</script>
+{% endblock %}

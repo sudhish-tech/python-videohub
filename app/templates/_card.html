@@ -1,0 +1,12 @@
+{% macro video_card(v) %}
+<a class="card" href="{{ url_for('main.watch', video_id=v.id) }}">
+  <div class="thumb">
+    <img loading="lazy" src="{{ url_for('main.media', video_id=v.id, name='thumb.jpg') }}" alt="">
+    <span class="dur">{{ v.duration | duration }}</span>
+  </div>
+  <div class="card-body">
+    <h3>{{ v.title }}</h3>
+    <p class="muted">{{ v.username }} &middot; {{ v.views }} view{{ '' if v.views == 1 else 's' }} &middot; {{ v.created_at | date }}</p>
+  </div>
+</a>
+{% endmacro %}

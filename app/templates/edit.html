@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Edit · VideoHub{% endblock %}
+{% block content %}
+<form method="post" class="panel narrow">
+  <h1>Edit video</h1>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Title <input name="title" value="{{ video.title }}" maxlength="120" required></label>
+  <label>Description <textarea name="description" rows="5" maxlength="2000">{{ video.description }}</textarea></label>
+  <label>Visibility
+    <select name="visibility">
+      <option value="public" {{ 'selected' if video.visibility == 'public' }}>Public: listed on the home page</option>
+      <option value="private" {{ 'selected' if video.visibility == 'private' }}>Private: only you can watch</option>
+    </select>
+  </label>
+  <div class="row">
+    <button class="btn">Save</button>
+    <a class="btn ghost" href="{{ url_for('main.dashboard') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

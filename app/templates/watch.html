@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ v.title }} · VideoHub{% endblock %}
+{% block content %}
+<article class="watch">
+  {% if v.status == 'ready' %}
+    <video id="player" controls playsinline preload="metadata"
+           poster="{{ url_for('main.media', video_id=v.id, name='thumb.jpg') }}"></video>
+    <div class="row space">
+      <small class="muted" id="player-note"></small>
+      <label class="quality" id="quality-wrap" hidden>Quality
+        <select id="quality"><option value="-1">Auto</option></select></label>
+    </div>
+  {% else %}
+    <div class="empty"><p>{{ 'This video is still processing. Check back in a moment.' if v.status == 'processing'
+        else 'Processing failed: ' ~ (v.error or 'unknown error') }}</p></div>
+  {% endif %}
+  <h1>{{ v.title }}</h1>
+  <p class="muted">{{ v.username }} &middot; {{ v.views }} view{{ '' if v.views == 1 else 's' }} &middot; {{ v.created_at | date }}
+    {% if v.visibility == 'private' %}&middot; <span class="badge private">private</span>{% endif %}</p>
+  {% if v.description %}<p class="desc">{{ v.description }}</p>{% endif %}
+  <video id="player" data-src="{{ url_for('main.media', video_id=v.id, name='master.m3u8') }}" controls></video>
+         poster="{{ url_for('main.media', video_id=v.id, name='thumb.jpg') }}"></video>
+  {% if owner %}<p><a class="btn small ghost" href="{{ url_for('main.edit', video_id=v.id) }}">Edit</a>
+    <a class="btn small ghost" href="{{ url_for('main.dashboard') }}">Dashboard</a></p>{% endif %}
+</article>
+
+{% if v.status == 'ready' %}
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+<script>
+  const video = document.getElementById('player'), note = document.getElementById('player-note'),
+        src = video.dataset.src;
+(function () {
+  const video = document.getElementById('player'), note = document.getElementById('player-note'),
+        src = video.dataset.src;
+  if (window.Hls && Hls.isSupported()) {
+    const hls = new Hls();
+    hls.loadSource(src); hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
+      const sel = document.getElementById('quality');
+      data.levels.forEach((l, i) => sel.add(new Option(l.height + 'p', i)));
+      if (data.levels.length > 1) document.getElementById('quality-wrap').hidden = false;
+      sel.onchange = () => { hls.currentLevel = parseInt(sel.value, 10); };
+    });
+    hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) note.textContent = 'Playback error: ' + d.details; });
+  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    video.src = src;                                   // Safari / iOS play HLS natively
+  } else {
+    note.textContent = 'Your browser cannot play HLS video.';
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}
